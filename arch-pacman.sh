@@ -69,6 +69,22 @@ package_installed() {
     pacman -Q "$package" &>/dev/null
 }
 
+arch_app_installed() {
+    if package_installed "$1"; then
+        APP_INSTALLED_NAME="$(arch_package_name "$1")"
+        return 0
+    elif command -v "$1" &>/dev/null || flatpak_app_installed "$1"; then
+        APP_INSTALLED_NAME="$1"
+        return 0
+    fi
+    return 1
+}
+
+arch_install_app() {
+    APP_INSTALL_NAME="$(arch_package_name "$1")"
+    run_privileged pacman -S --needed --noconfirm "$APP_INSTALL_NAME"
+}
+
 installed=()
 skipped=()
 failed=()
@@ -78,87 +94,17 @@ if option_enabled upgrade_packages "Would you like to synchronize package databa
 fi
 
 if option_enabled install_app_list "Would you like to install listed apps?"; then
-    for app_line in "${apps[@]}"; do
-        parse_app_alternatives "$app_line"
-        app="${APP_ALTERNATIVES[0]}"
-        installed_app=""
-        for candidate in "${APP_ALTERNATIVES[@]}"; do
-            if package_installed "$candidate"; then
-                installed_app="$(arch_package_name "$candidate")"
-                break
-            elif command -v "$candidate" &>/dev/null; then
-                installed_app="$candidate"
-                break
-            elif flatpak_app_installed "$candidate"; then
-                installed_app="$candidate"
-                break
-            fi
-        done
-        if [[ -n "$installed_app" ]]; then
-            echo -e "${YELLOW}[Skipping]${LIGHT} $installed_app is already installed${RESET}"
-            skipped+=("$app_line")
-        elif select_available_app arch_package_available "$app_line"; then
-            app="$(arch_package_name "$APP_SELECTED")"
-            if run_privileged pacman -S --needed --noconfirm "$app"; then
-                installed+=("$app")
-                mark_go_installed "$app"
-            else
-                echo -e "${YELLOW}[Warning]${LIGHT} Could not install $app from Pacman repositories.${RESET}"
-                failed+=("$app")
-            fi
-        else
-            echo -e "${YELLOW}[Warning]${LIGHT} No package in '$app_line' was found in Pacman repositories.${RESET}"
-            failed+=("$app_line")
-        fi
-    done
-
-    if command -v npm &>/dev/null; then
-        if npm install --prefix "$HOME/.local/share/font-logos" font-logos; then
-            if mkdir -p "$HOME/.local/share/fonts" \
-                && cp "$HOME/.local/share/font-logos/node_modules/font-logos/assets/font-logos.ttf" "$HOME/.local/share/fonts/"; then
-                if command -v fc-cache &>/dev/null; then
-                    fc-cache -f "$HOME/.local/share/fonts" || echo -e "${YELLOW}[Notice] Could not refresh the font cache.${RESET}"
-                fi
-            else
-                echo -e "${YELLOW}[Warning] Could not install the Font Logos font file.${RESET}"
-            fi
-        else
-            echo -e "${YELLOW}[Warning] Could not install font-logos via npm.${RESET}"
-        fi
-    else
-        echo -e "${YELLOW}[Notice] npm is unavailable; skipping font-logos.${RESET}"
-    fi
+    install_apps_from_list arch_package_available arch_app_installed arch_install_app Pacman
+    install_font_logos
 fi
 
 if option_enabled install_python_apps "Would you like to install listed Python apps via pipx?"; then
-    if command -v pipx &>/dev/null; then
-        for app in "${python_apps[@]}"; do
-            if pipx install "$app"; then
-                installed+=("pipx:$app")
-            else
-                failed+=("pipx:$app")
-            fi
-        done
-        pipx ensurepath
-    else
-        echo -e "${YELLOW}pipx is not installed. Skipping Python CLI apps.${RESET}"
-    fi
+    install_python_app_list combined
 fi
 
 if option_enabled clear_package_cache "Would you like to clear the Pacman package cache?"; then
     run_privileged pacman -Sc --noconfirm
 fi
-
-print_list() {
-    local title="$1"
-    shift
-    echo -e "\n${CYAN_B}${title} (${#@}):${RESET}"
-    if [[ "$#" -eq 0 ]]; then
-        echo "  None"
-    else
-        printf '  - %s\n' "$@"
-    fi
-}
 
 echo -e "\n${PURPLE}========================================${RESET}"
 echo -e "${PURPLE} Installation Summary${RESET}"

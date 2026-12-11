@@ -98,13 +98,23 @@ apt_package_available() {
         | awk -v package="$1" '$1 == "Package:" && $2 == package { found = 1 } END { exit !found }'
 }
 
-apt_installed=()
-apt_skipped=()
-apt_failed=()
-apt_unavailable=()
+apt_app_installed() {
+    if command -v "$1" &>/dev/null || flatpak_app_installed "$1"; then
+        APP_INSTALLED_NAME="$1"
+        return 0
+    fi
+    return 1
+}
 
-pipx_installed=()
-pipx_failed=()
+apt_install_app() {
+    APP_INSTALL_NAME="$1"
+    run_privileged apt install -y "$1"
+}
+
+installed=()
+skipped=()
+failed=()
+unavailable=()
 
 # A fresh system has empty package lists, which makes every package look unavailable
 APT_LISTS_DIR="${APT_LISTS_DIR:-/var/lib/apt/lists}"
@@ -130,72 +140,14 @@ fi
 # Install Debian APT Applications
 if option_enabled install_app_list "Would you like to install listed apps?"; then
     echo -e "${PURPLE}Starting APT installation...${RESET}"
-    
-    for app_line in "${apps[@]}"; do
-        parse_app_alternatives "$app_line"
-        app="${APP_ALTERNATIVES[0]}"
-        installed_app=""
-        for candidate in "${APP_ALTERNATIVES[@]}"; do
-            if command -v "$candidate" &>/dev/null; then
-                installed_app="$candidate"
-                break
-            elif flatpak_app_installed "$candidate"; then
-                installed_app="$candidate"
-                break
-            fi
-        done
-        if [[ -n "$installed_app" ]]; then
-            echo -e "${YELLOW}[Skipping]${LIGHT} $installed_app is already installed${RESET}"
-            apt_skipped+=("$app_line")
-        elif select_available_app apt_package_available "$app_line"; then
-            app="$APP_SELECTED"
-            echo -e "${PURPLE}[Installing]${LIGHT} Downloading $app...${RESET}"
-            if run_privileged apt install -y "$app"; then
-                apt_installed+=("$app")
-                mark_go_installed "$app"
-            else
-                apt_failed+=("$app")
-            fi
-        else
-            echo -e "${YELLOW}[Notice]${LIGHT} No package in '$app_line' was found in apt repos, skipping.${RESET}"
-            apt_unavailable+=("$app_line")
-        fi
-    done
-
-    if command -v npm &>/dev/null; then
-        if npm install --prefix "$HOME/.local/share/font-logos" font-logos; then
-            if mkdir -p "$HOME/.local/share/fonts" \
-                && cp "$HOME/.local/share/font-logos/node_modules/font-logos/assets/font-logos.ttf" "$HOME/.local/share/fonts/"; then
-                if command -v fc-cache &>/dev/null; then
-                    fc-cache -f "$HOME/.local/share/fonts" || echo -e "${YELLOW}[Notice] Could not refresh the font cache.${RESET}"
-                fi
-            else
-                echo -e "${YELLOW}[Warning] Could not install the Font Logos font file.${RESET}"
-            fi
-        else
-            echo -e "${YELLOW}[Warning] Could not install font-logos via npm.${RESET}"
-        fi
-    else
-        echo -e "${YELLOW}[Notice] npm is unavailable; skipping font-logos.${RESET}"
-    fi
+    install_apps_from_list apt_package_available apt_app_installed apt_install_app APT
+    install_font_logos
 fi
 
 # Install Python CLI apps via pipx
 if option_enabled install_python_apps "Would you like to install listed python apps via pipx?"; then
-    if command -v pipx &>/dev/null; then
-        echo -e "${PURPLE}Starting pipx installation...${RESET}"
-        for papp in "${python_apps[@]}"; do
-            echo -e "${PURPLE}[Installing]${LIGHT} Downloading $papp via pipx...${RESET}"
-            if pipx install "$papp"; then
-                pipx_installed+=("$papp")
-            else
-                pipx_failed+=("$papp")
-            fi
-        done
-        pipx ensurepath
-    else
-        echo -e "${YELLOW}pipx is not installed. Skipping Python CLI apps.${RESET}"
-    fi
+    echo -e "${PURPLE}Starting pipx installation...${RESET}"
+    install_python_app_list separate
 fi
 
 # Clean cache
@@ -209,22 +161,10 @@ echo -e "${PURPLE}========================================${RESET}"
 echo -e "${PURPLE} Installation Summary${RESET}"
 echo -e "${PURPLE}========================================${RESET}"
 
-print_list() {
-    local title="$1"
-    shift
-    echo
-    echo -e "${CYAN_B}${title} (${#@}):${RESET}"
-    if [ "$#" -eq 0 ]; then
-        echo "  None"
-    else
-        printf '  - %s\n' "$@"
-    fi
-}
-
-print_list "APT installed" "${apt_installed[@]}"
-print_list "APT skipped (already installed)" "${apt_skipped[@]}"
-print_list "APT failed" "${apt_failed[@]}"
-print_list "APT unavailable" "${apt_unavailable[@]}"
+print_list "APT installed" "${installed[@]}"
+print_list "APT skipped (already installed)" "${skipped[@]}"
+print_list "APT failed" "${failed[@]}"
+print_list "APT unavailable" "${unavailable[@]}"
 print_list "pipx installed" "${pipx_installed[@]}"
 print_list "pipx failed" "${pipx_failed[@]}"
 

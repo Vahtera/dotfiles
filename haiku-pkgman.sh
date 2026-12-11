@@ -64,31 +64,17 @@ package_installed() {
         | awk -v package="$1" '$2 == package { found = 1 } END { exit !found }'
 }
 
-install_package() {
-    local app_line="$1" candidate installed_app=""
-    parse_app_alternatives "$app_line"
-    for candidate in "${APP_ALTERNATIVES[@]}"; do
-        if package_installed "$candidate"; then
-            installed_app="$candidate"
-            break
-        fi
-    done
-    if [[ -n "$installed_app" ]]; then
-        echo -e "${YELLOW}[Skipping]${LIGHT} $installed_app is already installed${RESET}"
-        skipped+=("$app_line")
-    elif select_available_app haiku_package_available "$app_line"; then
-        candidate="$APP_SELECTED"
-        if run_privileged pkgman install -y "$candidate"; then
-            installed+=("$candidate")
-            mark_go_installed "$candidate"
-        else
-            echo -e "${YELLOW}[Warning]${LIGHT} Could not install $candidate from Haiku repositories.${RESET}"
-            failed+=("$candidate")
-        fi
-    else
-        echo -e "${YELLOW}[Warning]${LIGHT} No package in '$app_line' was found in Haiku repositories.${RESET}"
-        failed+=("$app_line")
+haiku_app_installed() {
+    if package_installed "$1"; then
+        APP_INSTALLED_NAME="$1"
+        return 0
     fi
+    return 1
+}
+
+haiku_install_app() {
+    APP_INSTALL_NAME="$1"
+    run_privileged pkgman install -y "$1"
 }
 
 haiku_package_available() {
@@ -97,38 +83,9 @@ haiku_package_available() {
 }
 
 if option_enabled install_app_list "Would you like to install listed apps?"; then
-    for app in "${apps[@]}"; do
-        install_package "$app"
-    done
-
-    if command -v npm &>/dev/null; then
-        if npm install --prefix "$HOME/.local/share/font-logos" font-logos; then
-            if mkdir -p "$HOME/.local/share/fonts" \
-                && cp "$HOME/.local/share/font-logos/node_modules/font-logos/assets/font-logos.ttf" "$HOME/.local/share/fonts/"; then
-                if command -v fc-cache &>/dev/null; then
-                    fc-cache -f "$HOME/.local/share/fonts" || echo -e "${YELLOW}[Notice] Could not refresh the font cache.${RESET}"
-                fi
-            else
-                echo -e "${YELLOW}[Warning] Could not install the Font Logos font file.${RESET}"
-            fi
-        else
-            echo -e "${YELLOW}[Warning] Could not install font-logos via npm.${RESET}"
-        fi
-    else
-        echo -e "${YELLOW}[Notice] npm is unavailable; skipping font-logos.${RESET}"
-    fi
+    install_apps_from_list haiku_package_available haiku_app_installed haiku_install_app Haiku
+    install_font_logos
 fi
-
-print_list() {
-    local title="$1"
-    shift
-    echo -e "\n${CYAN_B}${title} (${#@}):${RESET}"
-    if [[ "$#" -eq 0 ]]; then
-        echo "  None"
-    else
-        printf '  - %s\n' "$@"
-    fi
-}
 
 echo -e "\n${PURPLE}========================================${RESET}"
 echo -e "${PURPLE} Installation Summary${RESET}"
