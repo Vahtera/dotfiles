@@ -13,6 +13,13 @@ else
     echo "setup-common.sh not found next to this script or in ~/.local/bin; run setup.sh first." >&2
     exit 1
 fi
+if ! load_options; then
+    exit 1
+fi
+if ! option_enabled install_settings "Install settings and configuration files?" \
+    || ! option_enabled setup_nushell "Set up Nushell configuration?"; then
+    exit 0
+fi
 
 if ! command -v nu &>/dev/null; then
     echo -e "${YELLOW}nushell is not installed; skipping the Nushell configuration.${RESET}"

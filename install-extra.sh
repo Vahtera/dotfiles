@@ -11,6 +11,22 @@ if [[ ! -r "$APPS_FILE" ]]; then
 fi
 source "$APPS_FILE"
 
+SETUP_COMMON_FILE="$SCRIPT_DIR/setup-common.sh"
+if [[ ! -r "$SETUP_COMMON_FILE" ]]; then
+    SETUP_COMMON_FILE="$HOME/.local/bin/setup-common.sh"
+fi
+if [[ ! -r "$SETUP_COMMON_FILE" ]]; then
+    echo "Could not find setup-common.sh next to install-extra.sh or in ~/.local/bin." >&2
+    exit 1
+fi
+source "$SETUP_COMMON_FILE"
+if ! load_options; then
+    exit 1
+fi
+if ! option_enabled install_extras "Install extra CLI tools?"; then
+    exit 0
+fi
+
 # Installers put binaries in ~/.local/bin, which is not always on PATH yet (fresh systems).
 export PATH="$PATH:$HOME/.local/bin"
 

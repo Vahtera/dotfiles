@@ -8,6 +8,22 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -r "$SCRIPT_DIR/setup-common.sh" ]]; then
+    source "$SCRIPT_DIR/setup-common.sh"
+elif [[ -r "$HOME/.local/bin/setup-common.sh" ]]; then
+    source "$HOME/.local/bin/setup-common.sh"
+else
+    echo "setup-common.sh not found next to this script or in ~/.local/bin." >&2
+    exit 1
+fi
+if ! load_options; then
+    exit 1
+fi
+if ! option_enabled disable_ipv6 "Disable automatically learned IPv6 DNS?"; then
+    exit 0
+fi
+
 if ! command -v nmcli >/dev/null 2>&1; then
     echo "Error: nmcli is not installed." >&2
     exit 1

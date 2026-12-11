@@ -7,11 +7,11 @@
 ###############################################################################
 
 # Colors
-PURPLE='\033[0;35m'
-CYAN='\033[1;36m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-RESET='\033[0m'
+PURPLE="${PURPLE:-\033[0;35m}"
+CYAN="${CYAN:-\033[1;36m}"
+GREEN="${GREEN:-\033[0;32m}"
+YELLOW="${YELLOW:-\033[0;33m}"
+RESET="${RESET:-\033[0m}"
 
 REPO_RAW_URL="${REPO_RAW_URL:-https://raw.githubusercontent.com/Vahtera/dotfiles/main}"
 LOCAL_BIN="${LOCAL_BIN:-$HOME/.local/bin}"
@@ -66,4 +66,84 @@ deploy_bash_aliases() {
     else
         return 1
     fi
+}
+
+load_options() {
+    local options_file option value
+    if [[ -n "${OPTIONS_FILE:-}" && -r "$OPTIONS_FILE" ]]; then
+        options_file="$OPTIONS_FILE"
+    elif [[ -n "${SCRIPT_DIR:-}" && -r "$SCRIPT_DIR/options.list" ]]; then
+        options_file="$SCRIPT_DIR/options.list"
+    elif [[ -r "$LOCAL_BIN/options.list" ]]; then
+        options_file="$LOCAL_BIN/options.list"
+    else
+        echo "Could not find options.list next to this script or in $LOCAL_BIN." >&2
+        return 1
+    fi
+
+    source "$options_file"
+    for option in \
+        setup_ssh disable_ipv6 install_settings update_package_manager upgrade_packages \
+        install_apps install_app_list install_python_apps clear_package_cache install_extras \
+        setup_bash setup_zsh setup_nushell install_nerdfonts install_gaming_apps build_wordterm; do
+        if ! [[ -v "$option" ]]; then
+            echo "Missing '$option' in $options_file." >&2
+            return 1
+        fi
+        value="${!option}"
+        case "$value" in
+            always|never|ask_no|ask_yes) ;;
+            *)
+                echo "Invalid value '$value' for '$option' in $options_file." >&2
+                return 1
+                ;;
+        esac
+    done
+    if ! declare -p nerdfonts &>/dev/null; then
+        echo "Missing nerdfonts array in $options_file." >&2
+        return 1
+    fi
+    OPTIONS_FILE="$options_file"
+}
+
+option_enabled() {
+    local option="$1" prompt="$2" value reply default_yes=0 suffix
+    if ! [[ -v "$option" ]]; then
+        echo "Unknown option '$option'." >&2
+        return 2
+    fi
+    if [[ "$option" == install_settings && "${DOTFILES_INSTALL_SETTINGS_APPROVED+x}" ]]; then
+        [[ "$DOTFILES_INSTALL_SETTINGS_APPROVED" == 1 ]]
+        return
+    fi
+    value="${!option}"
+    case "$value" in
+        always) return 0 ;;
+        never) return 1 ;;
+        ask_yes) default_yes=1; suffix='(Y/n)' ;;
+        ask_no) suffix='(y/N)' ;;
+        *)
+            echo "Invalid value '$value' for '$option'." >&2
+            return 2
+            ;;
+    esac
+
+    if [[ "${AUTO_YES:-0}" == 1 ]]; then
+        echo -e "${CYAN:-}${prompt} (auto-yes)${RESET:-}"
+        return 0
+    fi
+    echo -e "${CYAN:-}${prompt} $suffix${RESET:-}"
+    reply=""
+    if [[ -t 0 ]]; then
+        read -r -t "${PROMPT_TIMEOUT:-15}" -n 1 reply || true
+    elif [[ -c /dev/tty ]] && ( : < /dev/tty ) 2>/dev/null; then
+        read -r -t "${PROMPT_TIMEOUT:-15}" -n 1 reply < /dev/tty || true
+    fi
+    echo
+    if [[ "$reply" =~ ^[Yy]$ ]]; then
+        return 0
+    elif [[ "$reply" =~ ^[Nn]$ ]]; then
+        return 1
+    fi
+    [[ "$default_yes" -eq 1 ]]
 }

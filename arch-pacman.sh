@@ -17,7 +17,6 @@ if ! source "$SCRIPT_DIR/apps-common.sh"; then
     exit 1
 fi
 
-PROMPT_TIMEOUT=15
 AUTO_YES=0
 if [[ " $* " == *" --auto-yes "* ]]; then
     AUTO_YES=1
@@ -48,19 +47,6 @@ run_privileged() {
     fi
 }
 
-ask() {
-    local prompt="$1"
-    if [[ "$AUTO_YES" -eq 1 ]]; then
-        echo -e "${CYAN_B}${prompt} (auto-yes)${RESET}"
-        return 0
-    fi
-    echo -e "${CYAN_B}${prompt} (y/N)${RESET}"
-    REPLY=""
-    read -t "$PROMPT_TIMEOUT" -n 1 -r REPLY || true
-    echo
-    [[ "$REPLY" =~ ^[Yy]$ ]]
-}
-
 arch_package_name() {
     case "$1" in
         gh) echo github-cli ;;
@@ -87,11 +73,11 @@ installed=()
 skipped=()
 failed=()
 
-if ask "Would you like to synchronize package databases and upgrade the system?"; then
+if option_enabled upgrade_packages "Would you like to synchronize package databases and upgrade the system?"; then
     run_privileged pacman -Syu --noconfirm
 fi
 
-if ask "Would you like to install listed apps?"; then
+if option_enabled install_app_list "Would you like to install listed apps?"; then
     for app_line in "${apps[@]}"; do
         parse_app_alternatives "$app_line"
         app="${APP_ALTERNATIVES[0]}"
@@ -144,7 +130,7 @@ if ask "Would you like to install listed apps?"; then
     fi
 fi
 
-if ask "Would you like to install listed Python apps via pipx?"; then
+if option_enabled install_python_apps "Would you like to install listed Python apps via pipx?"; then
     if command -v pipx &>/dev/null; then
         for app in "${python_apps[@]}"; do
             if pipx install "$app"; then
@@ -159,7 +145,7 @@ if ask "Would you like to install listed Python apps via pipx?"; then
     fi
 fi
 
-if ask "Would you like to clear the Pacman package cache?"; then
+if option_enabled clear_package_cache "Would you like to clear the Pacman package cache?"; then
     run_privileged pacman -Sc --noconfirm
 fi
 

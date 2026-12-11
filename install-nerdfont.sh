@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
-# Installs Nerd Fonts listed in NERD_FONTS into ~/.local/share/fonts/NerdFonts/<name>/
-# Add a font: add its archive name below (the .zip names on the Nerd Fonts releases page).
-# Remove a font: delete it from the list and run with --prune.
+# Installs Nerd Fonts listed in options.list into ~/.local/share/fonts/NerdFonts/<name>/
 set -uo pipefail
 
 NF_VERSION="v3.5.1"
-NERD_FONTS=(
-  Meslo
-  FiraMono
-  Terminus
-  OpenDyslexic
-)
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -r "$SCRIPT_DIR/setup-common.sh" ]]; then
+  source "$SCRIPT_DIR/setup-common.sh"
+elif [[ -r "$HOME/.local/bin/setup-common.sh" ]]; then
+  source "$HOME/.local/bin/setup-common.sh"
+else
+  echo "setup-common.sh not found next to this script or in ~/.local/bin." >&2
+  exit 1
+fi
+if ! load_options; then
+  exit 1
+fi
+if ! option_enabled install_nerdfonts "Install Nerd Fonts?"; then
+  exit 0
+fi
 
 FONT_ROOT="$HOME/.local/share/fonts/NerdFonts"
 BASE_URL="https://github.com/ryanoasis/nerd-fonts/releases/download/$NF_VERSION"
@@ -81,7 +88,7 @@ if [[ "${1:-}" == "--prune" ]]; then
   for dir in "$FONT_ROOT"/*/; do
     [[ -d "$dir" ]] || continue
     name="$(basename "$dir")"
-    if [[ " ${NERD_FONTS[*]} " != *" $name "* ]]; then
+    if [[ " ${nerdfonts[*]} " != *" $name "* ]]; then
       echo "[Removing] $name"
       rm -rf "$dir"
       changed=1
@@ -89,7 +96,7 @@ if [[ "${1:-}" == "--prune" ]]; then
   done
 fi
 
-for font in "${NERD_FONTS[@]}"; do
+for font in "${nerdfonts[@]}"; do
   install_font "$font" || { echo "Failed to install $font" >&2; failed+=("$font"); }
 done
 

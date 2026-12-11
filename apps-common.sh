@@ -11,6 +11,19 @@ if [[ ! -r "$APPS_FILE" ]]; then
 fi
 source "$APPS_FILE"
 
+SETUP_COMMON_FILE="$APPS_COMMON_DIR/setup-common.sh"
+if [[ ! -r "$SETUP_COMMON_FILE" ]]; then
+    SETUP_COMMON_FILE="$HOME/.local/bin/setup-common.sh"
+fi
+if [[ ! -r "$SETUP_COMMON_FILE" ]]; then
+    echo "Could not find setup-common.sh next to apps-common.sh or in ~/.local/bin." >&2
+    return 1
+fi
+source "$SETUP_COMMON_FILE"
+if ! load_options; then
+    return 1
+fi
+
 # True only when a flatpak with exactly this application id is installed. (A substring
 # match would treat e.g. "go" as installed because of com.google.Chrome.)
 flatpak_app_installed() {
@@ -32,8 +45,8 @@ install_wordterm_if_go_installed() {
         # to build Wordterm when Go is available and Wordterm is not installed yet.
         command -v go >/dev/null 2>&1 || return 0
         [[ -e "$HOME/.local/bin/wordterm" ]] && return 0
-        declare -F ask >/dev/null 2>&1 || return 0
-        ask "Go is installed but Wordterm is not. Build Wordterm now?" || return 0
+        declare -F option_enabled >/dev/null 2>&1 || return 0
+        option_enabled build_wordterm "Go is installed but Wordterm is not. Build Wordterm now?" || return 0
     fi
 
     local installer="$APPS_COMMON_DIR/install-wordterm.sh"

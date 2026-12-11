@@ -29,8 +29,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/Vahtera/dotfiles/main/se
 ## 🛠️ What `setup.sh` does
 
 1. **Detects the distro** and sets up the SSH server first (installs OpenSSH, enables the service, opens port 22 in the firewall), so remote access works even if a later step fails. Skipped on Haiku.
-2. Installs helper scripts and the Oh My Posh theme, and, if NetworkManager is running, offers to disable automatically learned IPv6 DNS (`disable-ipv6-auto-dns.sh`).
-3. Downloads the Nerd Fonts listed in `install-nerdfont.sh`.
+2. Installs helper scripts and, if NetworkManager is running, configures automatically learned IPv6 DNS according to `options.list`.
+3. Installs the Nerd Fonts listed in `options.list`.
 4. Deploys the Conky and Fastfetch configuration.
 5. Runs the package installer for the detected distro, then installs extra CLI tools from upstream installers (`install-extra.sh`).
 6. Updates the shell configuration last, so the shells and tools installed above are picked up: `setup-bash.sh` (including installing [ble.sh](https://github.com/akinomyoga/ble.sh)), `setup-zsh.sh` and `setup-nushell.sh`. Each can also be run on its own to update just one shell (see below), for example after installing a new tool.
@@ -48,13 +48,14 @@ A failing step prints a warning and the setup carries on with the next one.
 ### Installers
 
 * `setup.sh` - Master installer, described above.
-* `setup-common.sh` - Helpers shared by `setup.sh` and the shell scripts below (colors, `fetch_file`, source-line handling).
+* `options.list` - Shared configuration for install, update, and setup choices. Set options to `always`, `never`, `ask_no`, or `ask_yes`; the Nerd Font list is defined here too.
+* `setup-common.sh` - Helpers shared by setup, package, GUI, and extra installers (option loading, prompts, colors, `fetch_file`, source-line handling).
 * `setup-bash.sh`, `setup-zsh.sh`, `setup-nushell.sh` - Update one shell's managed configuration (and, for bash and zsh, `~/.bash_aliases`; for Nushell, `aliases.nu`). `setup.sh` installs them to `~/.local/bin/`, so a single shell can be refreshed later with e.g. `~/.local/bin/setup-zsh.sh` without running the whole setup. A script skips itself when its shell is not installed. When run from a clone it uses the clone's files; otherwise it downloads the latest from GitHub.
 * `apps.list` - Shared app lists used by all installers. `apps` contains distro package alternatives (comma-separated names are tried in order), `python_apps` lists pipx apps, `guiapps` describes GUI installer functions and their arguments, and `extras` contains upstream CLI installer commands.
 * `apps-common.sh` - Shared loader and ordered-alternative parser for `apps.list`, plus the flatpak check and the Wordterm hook.
-* `debian-apt.sh`, `fedora-dnf.sh`, `arch-pacman.sh`, `void-xbps.sh`, `freebsd-pkg.sh`, `haiku-pkgman.sh` - Package installers for each family. All of them ask before each step; pass `--auto-yes` to answer yes to everything. The Debian installer also refreshes empty package lists on its own, and it needs `sudo` unless run as root.
+* `debian-apt.sh`, `fedora-dnf.sh`, `arch-pacman.sh`, `void-xbps.sh`, `freebsd-pkg.sh`, `haiku-pkgman.sh` - Package installers for each family. Their update, upgrade, app-install, and cache choices come from `options.list`; pass `--auto-yes` to answer yes to prompts. The Debian installer also refreshes empty package lists on its own, and it needs `sudo` unless run as root.
 * `install-extra.sh` - CLI tools that come from upstream installer scripts rather than distro packages (croc, superfile, concord, Oh My Posh).
-* `install-nerdfont.sh` - Installs the Nerd Fonts listed at the top of the script into `~/.local/share/fonts/NerdFonts/`. To add a font, add its archive name to the list; to remove one, delete it from the list and run the script with `--prune`. Re-runs skip fonts that are already up to date.
+* `install-nerdfont.sh` - Installs the Nerd Fonts listed in `options.list` into `~/.local/share/fonts/NerdFonts/`. To change the list, edit `nerdfonts`; pass `--prune` to remove previously installed fonts no longer listed. Re-runs skip fonts that are already up to date.
 * `install-wordterm.sh` - Builds Wordterm from source and links it into `~/.local/bin/`. Runs after Go has been installed, or when Go exists but Wordterm does not (it asks first in that case). Warns when the installed Go is older than Wordterm's `go.mod` asks for.
 * `guiapps-*.sh` - Manual GUI app installers for supported systems. `setup.sh` installs the matching script and its helper, but never runs it. Start it with `guiapps-apt.sh`, `guiapps-dnf.sh`, `guiapps-xbps.sh`, or `guiapps-pkg.sh` from `~/.local/bin/`.
 * `guiapps-common.sh` - Shared GUI app installation logic, including Flatpak/Flathub setup and Kitty configuration. Downloads that GitHub publishes a SHA-256 for are verified before installing.

@@ -45,6 +45,24 @@ else
     source "$LOCAL_BIN/setup-common.sh"
 fi
 
+if ! fetch_file "setup-common.sh" "$LOCAL_BIN/setup-common.sh"; then
+    echo "Error: could not install setup-common.sh." >&2
+    exit 1
+fi
+if ! fetch_file "options.list" "$LOCAL_BIN/options.list"; then
+    echo "Error: could not get options.list." >&2
+    exit 1
+fi
+OPTIONS_FILE="$LOCAL_BIN/options.list"
+if ! load_options; then
+    exit 1
+fi
+AUTO_YES=0
+if [[ " $* " == *" --auto-yes "* ]]; then
+    AUTO_YES=1
+fi
+export AUTO_YES
+
 echo -e "${CYAN}====================================================${RESET}"
 echo -e "${PURPLE}   Setting up Dotfiles for user: ${YELLOW}$USER${RESET}"
 echo -e "${CYAN}====================================================${RESET}\n"
@@ -221,17 +239,29 @@ fi
 
 # 0.1 Set up the SSH server first, so remote access works even if a later step fails
 if [ -n "$PACKAGE_SCRIPT" ] && [ "$PACKAGE_SCRIPT" != "haiku-pkgman.sh" ]; then
-    echo -e "${CYAN}[0/5] Setting up the SSH server...${RESET}"
-    setup_ssh_server || echo -e "  ${YELLOW}SSH server setup did not complete; continuing.${RESET}"
+    if option_enabled setup_ssh "Set up the SSH server?"; then
+        echo -e "${CYAN}[0/5] Setting up the SSH server...${RESET}"
+        setup_ssh_server || echo -e "  ${YELLOW}SSH server setup did not complete; continuing.${RESET}"
+    fi
     echo
 fi
 
 # 1. Install CLI tools to $HOME/.local/bin
 echo -e "${CYAN}[1/5] Installing CLI tools to $LOCAL_BIN...${RESET}"
 
-if fetch_file "anna.omp.json" "$CONFIG_DIR/ohmyposh/anna.omp.json"; then
-    chmod +x "$CONFIG_DIR/ohmyposh/anna.omp.json"
-    echo -e "  ${GREEN}✓ Installed OMP Theme${RESET}"
+INSTALL_SETTINGS=0
+if option_enabled install_settings "Install settings and configuration files?"; then
+    INSTALL_SETTINGS=1
+    DOTFILES_INSTALL_SETTINGS_APPROVED=1
+else
+    DOTFILES_INSTALL_SETTINGS_APPROVED=0
+fi
+export DOTFILES_INSTALL_SETTINGS_APPROVED
+if [[ "$INSTALL_SETTINGS" -eq 1 ]]; then
+    if fetch_file "anna.omp.json" "$CONFIG_DIR/ohmyposh/anna.omp.json"; then
+        chmod +x "$CONFIG_DIR/ohmyposh/anna.omp.json"
+        echo -e "  ${GREEN}✓ Installed OMP Theme${RESET}"
+    fi
 fi
 
 if fetch_file "welcome_banner.sh" "$LOCAL_BIN/welcome_banner.sh"; then
@@ -257,20 +287,12 @@ if fetch_file "install-wordterm.sh" "$LOCAL_BIN/install-wordterm.sh"; then
     echo -e "  ${GREEN}✓ Installed install-wordterm.sh${RESET}"
 fi
 
-# Only offer this when NetworkManager is available (it is what the script configures)
+# Only run this when NetworkManager is available (it is what the script configures)
 if command -v nmcli >/dev/null 2>&1 && nmcli general status >/dev/null 2>&1; then
-    if [ -c /dev/tty ]; then
-        read -r -p 'Disable automatically learned IPv6 DNS? (Y/n) ' REPLY < /dev/tty || REPLY="N"
-    else
-        read -r -p 'Disable automatically learned IPv6 DNS? (Y/n) ' REPLY || REPLY="N"
-    fi
-    echo
-    if [[ ! $REPLY =~ ^[Nn]$ ]]; then
-        if fetch_file "disable-ipv6-auto-dns.sh" "$LOCAL_BIN/disable-ipv6-auto-dns.sh"; then
-            chmod +x "$LOCAL_BIN/disable-ipv6-auto-dns.sh"
-            if ! bash "$LOCAL_BIN/disable-ipv6-auto-dns.sh"; then
-                echo -e "  ${YELLOW}IPv6 auto-DNS configuration failed; continuing setup.${RESET}"
-            fi
+    if fetch_file "disable-ipv6-auto-dns.sh" "$LOCAL_BIN/disable-ipv6-auto-dns.sh"; then
+        chmod +x "$LOCAL_BIN/disable-ipv6-auto-dns.sh"
+        if ! bash "$LOCAL_BIN/disable-ipv6-auto-dns.sh"; then
+            echo -e "  ${YELLOW}IPv6 auto-DNS configuration failed; continuing setup.${RESET}"
         fi
     fi
 fi
@@ -285,24 +307,26 @@ else
     echo -e "  ${YELLOW}Could not fetch install-nerdfont.sh; skipping Nerd Font installation.${RESET}"
 fi
 
-# 4. Deploy Conky configuration
-echo -e "\n${CYAN}[4/5] Deploying Conky configuration...${RESET}"
-CONKY_DIR="$HOME/.conky"
-mkdir -p "$CONKY_DIR"
+# 4. Deploy desktop configuration
+if [[ "$INSTALL_SETTINGS" -eq 1 ]]; then
+    echo -e "\n${CYAN}[4/5] Deploying Conky configuration...${RESET}"
+    CONKY_DIR="$HOME/.conky"
+    mkdir -p "$CONKY_DIR"
 
-for filename in allcombined.lua sidebar-conkyrc topbar-conkyrc moon_info.py conky-start.sh; do
-    if fetch_file "$filename" "$CONKY_DIR/$filename"; then
-        echo -e "  ${GREEN}✓ Copied $filename to $CONKY_DIR/${RESET}"
+    for filename in allcombined.lua sidebar-conkyrc topbar-conkyrc moon_info.py conky-start.sh; do
+        if fetch_file "$filename" "$CONKY_DIR/$filename"; then
+            echo -e "  ${GREEN}✓ Copied $filename to $CONKY_DIR/${RESET}"
+        fi
+    done
+
+    # 4.75 Deploy Fastfetch configuration
+    echo -e "\n${CYAN}[4.75/5] Deploying Fastfetch configuration...${RESET}"
+    FASTFETCH_DIR="$HOME/.config/fastfetch"
+    mkdir -p "$FASTFETCH_DIR"
+
+    if fetch_file "config.jsonc" "$FASTFETCH_DIR/config.jsonc"; then
+        echo -e "  ${GREEN}✓ Copied config.jsonc to $FASTFETCH_DIR/${RESET}"
     fi
-done
-
-# 4.75 Deploy Fastfetch configuration
-echo -e "\n${CYAN}[4.75/5] Deploying Fastfetch configuration...${RESET}"
-FASTFETCH_DIR="$HOME/.config/fastfetch"
-mkdir -p "$FASTFETCH_DIR"
-
-if fetch_file "config.jsonc" "$FASTFETCH_DIR/config.jsonc"; then
-    echo -e "  ${GREEN}✓ Copied config.jsonc to $FASTFETCH_DIR/${RESET}"
 fi
 
 # 5. Run the package installation script for the detected distro
@@ -350,21 +374,12 @@ if [ -n "$PACKAGE_SCRIPT" ]; then
         fi
     fi
 
-    if [ -n "$PACKAGE_EXEC" ]; then
-        # Prompt user safely, attaching stdin to /dev/tty if stdin is piped
-        PROMPT_CMD="read -p 'Would you like to run $PACKAGE_SCRIPT to update and install packages now? (y/N) ' -n 1 -r REPLY"
-        if [ -c /dev/tty ]; then
-            eval "$PROMPT_CMD < /dev/tty" || REPLY="N"
-        else
-            eval "$PROMPT_CMD" || REPLY="N"
-        fi
-        echo
-        if [[ $REPLY =~ ^[Yy]$ ]]; then
-            bash "$PACKAGE_EXEC" "$@" \
-                || echo -e "  ${YELLOW}$PACKAGE_SCRIPT did not finish cleanly; continuing.${RESET}"
-        else
-            echo -e "  ${YELLOW}Skipped package installation. You can run $PACKAGE_SCRIPT manually later.${RESET}"
-        fi
+    if [ -n "$PACKAGE_EXEC" ] \
+        && option_enabled install_apps "Would you like to run $PACKAGE_SCRIPT to update and install packages now?"; then
+        bash "$PACKAGE_EXEC" "$@" \
+            || echo -e "  ${YELLOW}$PACKAGE_SCRIPT did not finish cleanly; continuing.${RESET}"
+    elif [ -n "$PACKAGE_EXEC" ]; then
+        echo -e "  ${YELLOW}Skipped package installation. You can run $PACKAGE_SCRIPT manually later.${RESET}"
     fi
 else
     echo -e "  ${YELLOW}Unsupported or undetected operating system; skipping package installation.${RESET}"

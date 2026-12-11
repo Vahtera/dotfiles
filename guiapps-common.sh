@@ -14,6 +14,19 @@ if [[ ! -r "$APPS_FILE" ]]; then
 fi
 source "$APPS_FILE"
 
+SETUP_COMMON_FILE="$SCRIPT_DIR/setup-common.sh"
+if [[ ! -r "$SETUP_COMMON_FILE" ]]; then
+    SETUP_COMMON_FILE="$HOME/.local/bin/setup-common.sh"
+fi
+if [[ ! -r "$SETUP_COMMON_FILE" ]]; then
+    echo "Could not find setup-common.sh next to guiapps-common.sh or in ~/.local/bin." >&2
+    exit 1
+fi
+source "$SETUP_COMMON_FILE"
+if ! load_options; then
+    exit 1
+fi
+
 FLATHUB_URL="https://flathub.org/repo/flathub.flatpakrepo"
 export PACKAGE_MANAGER FLATHUB_URL
 export SCRIPT_DIR
@@ -387,12 +400,7 @@ echo "Installing GUI applications for $PACKAGE_MANAGER..."
 export -f $(compgen -A function)
 install_guiapps always
 
-if [[ -t 0 ]]; then
-    read -r -p 'Is this a gaming setup? (y/N) ' gaming_setup
-else
-    gaming_setup="n"
-fi
-if [[ "$gaming_setup" =~ ^[Yy]$ ]]; then
+if option_enabled install_gaming_apps "Is this a gaming setup?"; then
     install_guiapps gaming
 fi
 

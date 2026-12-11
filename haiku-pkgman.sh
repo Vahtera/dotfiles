@@ -17,7 +17,6 @@ if ! source "$SCRIPT_DIR/apps-common.sh"; then
     exit 1
 fi
 
-PROMPT_TIMEOUT=15
 AUTO_YES=0
 if [[ " $* " == *" --auto-yes "* ]]; then
     AUTO_YES=1
@@ -48,28 +47,15 @@ run_privileged() {
     fi
 }
 
-ask() {
-    local prompt="$1"
-    if [[ "$AUTO_YES" -eq 1 ]]; then
-        echo -e "${CYAN_B}${prompt} (auto-yes)${RESET}"
-        return 0
-    fi
-    echo -e "${CYAN_B}${prompt} (y/N)${RESET}"
-    REPLY=""
-    read -t "$PROMPT_TIMEOUT" -n 1 -r REPLY || true
-    echo
-    [[ "$REPLY" =~ ^[Yy]$ ]]
-}
-
 installed=()
 skipped=()
 failed=()
 
-if ask "Would you like to refresh the pkgman repository metadata?"; then
+if option_enabled update_package_manager "Would you like to refresh the pkgman repository metadata?"; then
     run_privileged pkgman update
 fi
 
-if ask "Would you like to upgrade currently installed packages?"; then
+if option_enabled upgrade_packages "Would you like to upgrade currently installed packages?"; then
     run_privileged pkgman full-sync
 fi
 
@@ -110,7 +96,7 @@ haiku_package_available() {
         | awk -v package="$1" '$2 == package { found = 1 } END { exit !found }'
 }
 
-if ask "Would you like to install listed apps?"; then
+if option_enabled install_app_list "Would you like to install listed apps?"; then
     for app in "${apps[@]}"; do
         install_package "$app"
     done

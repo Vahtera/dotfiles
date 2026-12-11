@@ -17,7 +17,6 @@ if ! source "$SCRIPT_DIR/apps-common.sh"; then
     exit 1
 fi
 
-PROMPT_TIMEOUT=15
 AUTO_YES=0
 if [[ " $* " == *" --auto-yes "* ]]; then
     AUTO_YES=1
@@ -52,28 +51,15 @@ run_privileged() {
     fi
 }
 
-ask() {
-    local prompt="$1"
-    if [[ "$AUTO_YES" -eq 1 ]]; then
-        echo -e "${CYAN_B}${prompt} (auto-yes)${RESET}"
-        return 0
-    fi
-    echo -e "${CYAN_B}${prompt} (y/N)${RESET}"
-    REPLY=""
-    read -t "$PROMPT_TIMEOUT" -n 1 -r REPLY || true
-    echo
-    [[ "$REPLY" =~ ^[Yy]$ ]]
-}
-
 installed=()
 skipped=()
 failed=()
 
-if ask "Would you like to refresh the pkg repository metadata?"; then
+if option_enabled update_package_manager "Would you like to refresh the pkg repository metadata?"; then
     run_privileged pkg update
 fi
 
-if ask "Would you like to upgrade currently installed packages?"; then
+if option_enabled upgrade_packages "Would you like to upgrade currently installed packages?"; then
     run_privileged pkg upgrade -y
 fi
 
@@ -81,7 +67,7 @@ pkg_package_available() {
     pkg search -e "$1" 2>/dev/null | grep -q .
 }
 
-if ask "Would you like to install listed apps?"; then
+if option_enabled install_app_list "Would you like to install listed apps?"; then
     for app_line in "${apps[@]}"; do
         parse_app_alternatives "$app_line"
         app="${APP_ALTERNATIVES[0]}"
@@ -128,7 +114,7 @@ if ask "Would you like to install listed apps?"; then
     fi
 fi
 
-if ask "Would you like to clear the pkg cache?"; then
+if option_enabled clear_package_cache "Would you like to clear the pkg cache?"; then
     run_privileged pkg clean -ay
 fi
 

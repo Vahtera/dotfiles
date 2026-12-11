@@ -13,6 +13,13 @@ else
     echo "setup-common.sh not found next to this script or in ~/.local/bin; run setup.sh first." >&2
     exit 1
 fi
+if ! load_options; then
+    exit 1
+fi
+if ! option_enabled install_settings "Install settings and configuration files?" \
+    || ! option_enabled setup_bash "Set up Bash configuration?"; then
+    exit 0
+fi
 
 status=0
 echo -e "${CYAN}Updating $HOME/.bashrc...${RESET}"

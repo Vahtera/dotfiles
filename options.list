@@ -1,0 +1,25 @@
+# Values: always, never, ask_no (ask; default No), ask_yes (ask; default Yes).
+setup_ssh=always
+disable_ipv6=always
+install_settings=always
+update_package_manager=ask_yes
+upgrade_packages=ask_yes
+install_apps=ask_yes
+install_app_list=ask_no
+install_python_apps=ask_no
+clear_package_cache=ask_no
+install_extras=always
+setup_bash=always
+setup_zsh=ask_yes
+setup_nushell=ask_no
+install_nerdfonts=ask_yes
+install_gaming_apps=ask_no
+build_wordterm=ask_no
+
+# Font archive names from the Nerd Fonts release.
+nerdfonts=(
+    Meslo
+    FiraMono
+    Terminus
+    OpenDyslexic
+)

@@ -20,7 +20,6 @@ if ! source "$SCRIPT_DIR/apps-common.sh"; then
     exit 1
 fi
 
-PROMPT_TIMEOUT=15
 AUTO_YES=0
 if [[ " $* " == *" --auto-yes "* ]]; then
     AUTO_YES=1
@@ -53,19 +52,6 @@ run_privileged() {
     else
         sudo "$@"
     fi
-}
-
-ask() {
-    local prompt="$1"
-    if [[ "$AUTO_YES" -eq 1 ]]; then
-        echo -e "${CYAN_B}${prompt} (auto-yes)${RESET}"
-        return 0
-    fi
-    echo -e "${CYAN_B}${prompt} (y/N)${RESET}"
-    REPLY=""
-    read -t "$PROMPT_TIMEOUT" -n 1 -r REPLY || true
-    echo
-    [[ "$REPLY" =~ ^[Yy]$ ]]
 }
 
 ensure_spotify_apt_key() {
@@ -130,19 +116,19 @@ apt_lists_empty() {
 if apt_lists_empty; then
     echo -e "${YELLOW}[Notice] The apt package lists are empty; updating them first.${RESET}"
     run_privileged apt update
-elif ask "Would you like to update package database?"; then
+elif option_enabled update_package_manager "Would you like to update package database?"; then
     echo -e "${PURPLE}Updating database...${RESET}"
     run_privileged apt update
 fi
 
 # Upgrade existing packages
-if ask "Would you like to upgrade currently installed packages?"; then
+if option_enabled upgrade_packages "Would you like to upgrade currently installed packages?"; then
     echo -e "${PURPLE}Upgrading installed packages...${RESET}"
     run_privileged apt upgrade -y
 fi
 
 # Install Debian APT Applications
-if ask "Would you like to install listed apps?"; then
+if option_enabled install_app_list "Would you like to install listed apps?"; then
     echo -e "${PURPLE}Starting APT installation...${RESET}"
     
     for app_line in "${apps[@]}"; do
@@ -195,7 +181,7 @@ if ask "Would you like to install listed apps?"; then
 fi
 
 # Install Python CLI apps via pipx
-if ask "Would you like to install listed python apps via pipx?"; then
+if option_enabled install_python_apps "Would you like to install listed python apps via pipx?"; then
     if command -v pipx &>/dev/null; then
         echo -e "${PURPLE}Starting pipx installation...${RESET}"
         for papp in "${python_apps[@]}"; do
@@ -213,7 +199,7 @@ if ask "Would you like to install listed python apps via pipx?"; then
 fi
 
 # Clean cache
-if ask "Would you like to clear unused package caches?"; then
+if option_enabled clear_package_cache "Would you like to clear unused package caches?"; then
     echo -e "${PURPLE}Freeing up disk space...${RESET}"
     run_privileged apt autoclean -y
 fi
