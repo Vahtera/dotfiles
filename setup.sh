@@ -371,13 +371,14 @@ else
 fi
 
 # 6. Install extra CLI tools from install-extra.sh
-if fetch_file "install-extra.sh" "$LOCAL_BIN/install-extra.sh"; then
+if fetch_file "apps.list" "$LOCAL_BIN/apps.list" \
+    && fetch_file "install-extra.sh" "$LOCAL_BIN/install-extra.sh"; then
     chmod +x "$LOCAL_BIN/install-extra.sh"
     echo -e "\n${CYAN}[6/5] Installing extra CLI tools...${RESET}"
     bash "$LOCAL_BIN/install-extra.sh" \
         || echo -e "  ${YELLOW}Some extra CLI tools failed to install; continuing.${RESET}"
 else
-    echo -e "  ${YELLOW}Could not fetch install-extra.sh; skipping extra CLI tools installation.${RESET}"
+    echo -e "  ${YELLOW}Could not fetch apps.list or install-extra.sh; skipping extra CLI tools installation.${RESET}"
 fi 
 
 # 7. Update the shell configuration (bash, zsh, nushell). This runs last so that zsh, nushell and

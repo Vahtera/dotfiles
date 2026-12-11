@@ -1,20 +1,21 @@
 #!/bin/bash
 
-# Add one line per app: binary-name::install command
-# Use single quotes around each entry so nothing is expanded until install time.
-# curl uses -f so an HTTP error fails the install instead of piping an error page into a shell.
-apps=(
-    'croc::curl -fsSL https://getcroc.com | bash'
-    'spf::bash -c "$(curl -fsSLo- https://superfile.dev/install.sh || echo exit 1)"'
-    'concord::curl --proto =https --tlsv1.2 -LsSf https://github.com/chojs23/concord/releases/latest/download/concord-installer.sh | sh'
-    'oh-my-posh::curl -fsSL https://ohmyposh.dev/install.sh | bash -s'
-)
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+APPS_FILE="$SCRIPT_DIR/apps.list"
+if [[ ! -r "$APPS_FILE" ]]; then
+    APPS_FILE="$HOME/.local/bin/apps.list"
+fi
+if [[ ! -r "$APPS_FILE" ]]; then
+    echo "Could not find apps.list next to install-extra.sh or in ~/.local/bin." >&2
+    exit 1
+fi
+source "$APPS_FILE"
 
 # Installers put binaries in ~/.local/bin, which is not always on PATH yet (fresh systems).
 export PATH="$PATH:$HOME/.local/bin"
 
 failed=()
-for entry in "${apps[@]}"; do
+for entry in "${extras[@]}"; do
     name="${entry%%::*}"   # everything before the first ::
     cmd="${entry#*::}"     # everything after it
 

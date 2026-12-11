@@ -81,3 +81,28 @@ python_apps=(
     'epy-reader'
     'tuir'
 )
+
+# GUI entries use: name|install condition|installer function|function arguments
+# Conditions are "always" or "gaming".
+guiapps=(
+    'Kitty|always|install_if_available|kitty'
+    'Conky|always|install_conky'
+    'AppImageLauncher|always|install_appimagelauncher'
+    'Kitty configuration|always|setup_kitty_config'
+    'Helium|always|install_helium'
+    'Sniffnet|always|install_sniffnet'
+    'Discord|always|install_desktop_app|discord|com.discordapp.Discord'
+    'Spotify|always|install_desktop_app|spotify-client|com.spotify.Client'
+    'Visual Studio Code|always|install_vscode'
+    'Steam|gaming|install_desktop_app|steam-installer|com.valvesoftware.Steam'
+    'ProtonUp-Qt|gaming|install_desktop_app||net.davidotek.pupgui2'
+    'GE-Proton|gaming|install_ge_proton'
+)
+
+# Extra CLI entries use: binary-name::install command
+extras=(
+    'croc::curl -fsSL https://getcroc.com | bash'
+    'spf::bash -c "$(curl -fsSLo- https://superfile.dev/install.sh || echo exit 1)"'
+    'concord::curl --proto =https --tlsv1.2 -LsSf https://github.com/chojs23/concord/releases/latest/download/concord-installer.sh | sh'
+    'oh-my-posh::curl -fsSL https://ohmyposh.dev/install.sh | bash -s'
+)

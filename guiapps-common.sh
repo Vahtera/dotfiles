@@ -3,6 +3,17 @@
 set -euo pipefail
 
 PACKAGE_MANAGER="${1:?package manager is required}"
+SCRIPT_DIR="${SCRIPT_DIR:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)}"
+APPS_FILE="$SCRIPT_DIR/apps.list"
+if [[ ! -r "$APPS_FILE" ]]; then
+    APPS_FILE="$HOME/.local/bin/apps.list"
+fi
+if [[ ! -r "$APPS_FILE" ]]; then
+    echo "Could not find apps.list next to guiapps-common.sh or in ~/.local/bin." >&2
+    exit 1
+fi
+source "$APPS_FILE"
+
 FLATHUB_URL="https://flathub.org/repo/flathub.flatpakrepo"
 export PACKAGE_MANAGER FLATHUB_URL
 export SCRIPT_DIR
@@ -356,6 +367,17 @@ run_app() {
     fi
 }
 
+install_guiapps() {
+    local condition="$1" entry
+    local -a app_spec
+    for entry in "${guiapps[@]}"; do
+        IFS='|' read -r -a app_spec <<< "$entry"
+        if [[ "${app_spec[1]}" == "$condition" ]]; then
+            run_app "${app_spec[0]}" "${app_spec[@]:2}"
+        fi
+    done
+}
+
 if ! command -v "$PACKAGE_MANAGER" >/dev/null 2>&1; then
     echo "Required package manager '$PACKAGE_MANAGER' was not found."
     exit 1
@@ -363,16 +385,7 @@ fi
 
 echo "Installing GUI applications for $PACKAGE_MANAGER..."
 export -f $(compgen -A function)
-run_app "Kitty" install_if_available kitty
-run_app "Conky" install_conky
-run_app "AppImageLauncher" install_appimagelauncher
-run_app "Kitty configuration" setup_kitty_config
-run_app "Helium" install_helium
-run_app "Sniffnet" install_sniffnet
-
-run_app "Discord" install_desktop_app discord com.discordapp.Discord
-run_app "Spotify" install_desktop_app spotify-client com.spotify.Client
-run_app "Visual Studio Code" install_vscode
+install_guiapps always
 
 if [[ -t 0 ]]; then
     read -r -p 'Is this a gaming setup? (y/N) ' gaming_setup
@@ -380,9 +393,7 @@ else
     gaming_setup="n"
 fi
 if [[ "$gaming_setup" =~ ^[Yy]$ ]]; then
-    run_app "Steam" install_desktop_app steam-installer com.valvesoftware.Steam
-    run_app "ProtonUp-Qt" install_desktop_app '' net.davidotek.pupgui2
-    run_app "GE-Proton" install_ge_proton
+    install_guiapps gaming
 fi
 
 if ((${#FAILED_APPS[@]})); then
